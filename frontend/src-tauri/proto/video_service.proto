@@ -1,0 +1,216 @@
+syntax = "proto3";
+
+package videoanalyst.video.v1;
+
+option java_package = "com.videoanalyst.video.v1";
+option go_package = "github.com/videoanalyst/proto/video/v1";
+
+import "common.proto";
+import "google/protobuf/timestamp.proto";
+
+// ─────────────────────────────────────────────
+// Service definition
+// ─────────────────────────────────────────────
+
+service VideoService {
+  // Upload a video in streaming chunks; first message MUST be metadata.
+  rpc UploadVideo(stream UploadVideoRequest) returns (UploadVideoResponse);
+
+  rpc GetVideo(GetVideoRequest)         returns (GetVideoResponse);
+  rpc ListVideos(ListVideosRequest)     returns (ListVideosResponse);
+  rpc DeleteVideo(DeleteVideoRequest)   returns (DeleteVideoResponse);
+
+  // Kick off the background analysis pipeline.
+  rpc StartAnalysis(StartAnalysisRequest) returns (StartAnalysisResponse);
+
+  // Server-streaming: receives stage events until analysis is done.
+  rpc WatchAnalysisProgress(WatchAnalysisProgressRequest)
+      returns (stream AnalysisProgressEvent);
+
+  // Returns cached results; errors if analysis is not yet complete.
+  rpc GetAnalysisResult(GetAnalysisResultRequest)
+      returns (GetAnalysisResultResponse);
+}
+
+// ─────────────────────────────────────────────
+// Core enums
+// ─────────────────────────────────────────────
+
+enum AnalysisStatus {
+  ANALYSIS_STATUS_UNSPECIFIED  = 0;
+  ANALYSIS_STATUS_PENDING      = 1;
+  ANALYSIS_STATUS_IN_PROGRESS  = 2;
+  ANALYSIS_STATUS_COMPLETED    = 3;
+  ANALYSIS_STATUS_FAILED       = 4;
+  ANALYSIS_STATUS_CACHED       = 5; // Results already available from a prior run
+}
+
+enum AnalysisType {
+  ANALYSIS_TYPE_UNSPECIFIED    = 0;
+  ANALYSIS_TYPE_TRANSCRIPTION  = 1;
+  ANALYSIS_TYPE_OBJECT_DETECT  = 2;
+  ANALYSIS_TYPE_SCENE_CAPTION  = 3;
+  ANALYSIS_TYPE_OCR            = 4;
+  ANALYSIS_TYPE_GRAPH_DETECT   = 5;
+  ANALYSIS_TYPE_ALL            = 99;
+}
+
+// ─────────────────────────────────────────────
+// Video metadata
+// ─────────────────────────────────────────────
+
+message VideoMetadata {
+  string id              = 1;
+  string filename        = 2;
+  string absolute_path   = 3;
+  int64  file_size_bytes = 4;
+  float  duration_seconds = 5;
+  int32  width           = 6;
+  int32  height          = 7;
+  float  fps             = 8;
+  string codec           = 9;
+  string mime_type       = 10;
+  AnalysisStatus analysis_status = 11;
+  google.protobuf.Timestamp uploaded_at  = 12;
+  google.protobuf.Timestamp analyzed_at  = 13;
+}
+
+// ─────────────────────────────────────────────
+// Upload
+// ─────────────────────────────────────────────
+
+message UploadVideoMetadata {
+  string filename        = 1;
+  int64  file_size_bytes = 2;
+  string mime_type       = 3; // "video/mp4"
+}
+
+message UploadVideoRequest {
+  oneof payload {
+    UploadVideoMetadata metadata = 1; // Must be first message
+    bytes               chunk   = 2; // Subsequent messages are raw bytes
+  }
+}
+
+message UploadVideoResponse {
+  string        video_id = 1;
+  VideoMetadata metadata = 2;
+}
+
+// ─────────────────────────────────────────────
+// Read / list / delete
+// ─────────────────────────────────────────────
+
+message GetVideoRequest  { string video_id = 1; }
+message GetVideoResponse { VideoMetadata metadata = 1; }
+
+message ListVideosRequest {
+  common.v1.PaginationRequest pagination = 1;
+}
+
+message ListVideosResponse {
+  repeated VideoMetadata         videos     = 1;
+  common.v1.PaginationResponse   pagination = 2;
+}
+
+message DeleteVideoRequest  { string video_id = 1; }
+message DeleteVideoResponse { bool   success  = 1; }
+
+// ─────────────────────────────────────────────
+// Analysis control
+// ─────────────────────────────────────────────
+
+message StartAnalysisRequest {
+  string                video_id      = 1;
+  repeated AnalysisType analysis_types = 2; // Empty = all types
+  bool                  force_rerun   = 3; // Bypass cache
+}
+
+message StartAnalysisResponse {
+  string analysis_id = 1;
+  bool   was_cached  = 2; // True when result already existed
+}
+
+message WatchAnalysisProgressRequest {
+  string video_id    = 1;
+  string analysis_id = 2;
+}
+
+message AnalysisProgressEvent {
+  string         analysis_id = 1;
+  AnalysisType   stage_type  = 2;
+  string         stage_name  = 3; // Human-readable
+  float          progress    = 4; // 0.0–1.0 across all stages
+  string         message     = 5;
+  AnalysisStatus status      = 6;
+  google.protobuf.Timestamp timestamp = 7;
+}
+
+// ─────────────────────────────────────────────
+// Analysis results
+// ─────────────────────────────────────────────
+
+message GetAnalysisResultRequest  { string video_id = 1; }
+
+message GetAnalysisResultResponse {
+  string             video_id     = 1;
+  TranscriptionResult transcription = 2;
+  VisionResult        vision        = 3;
+  AnalysisStatus      status        = 4;
+  google.protobuf.Timestamp analyzed_at = 5;
+}
+
+// ── Transcription ────────────────────────────
+
+message TranscriptionResult {
+  string                   full_transcript = 1;
+  repeated TranscriptSegment segments      = 2;
+  repeated string          speakers        = 3;
+  string                   summary         = 4;
+  string                   language        = 5;
+  float                    avg_confidence  = 6;
+}
+
+message TranscriptSegment {
+  float  start_time = 1; // seconds
+  float  end_time   = 2;
+  string text       = 3;
+  string speaker    = 4;
+  float  confidence = 5;
+}
+
+// ── Vision ───────────────────────────────────
+
+message VisionResult {
+  repeated DetectedObject  objects  = 1;
+  repeated FrameCaption    captions = 2;
+  repeated OcrResult       ocr      = 3;
+  repeated GraphDetection  graphs   = 4;
+}
+
+message DetectedObject {
+  string               label      = 1;
+  float                confidence = 2;
+  common.v1.BoundingBox bbox      = 3;
+  float                timestamp  = 4; // seconds into video
+}
+
+message FrameCaption {
+  float  timestamp  = 1;
+  string caption    = 2;
+  float  confidence = 3;
+}
+
+message OcrResult {
+  float                timestamp  = 1;
+  string               text       = 2;
+  common.v1.BoundingBox bbox      = 3;
+  float                confidence = 4;
+}
+
+message GraphDetection {
+  float  timestamp   = 1;
+  string graph_type  = 2; // "bar" | "line" | "pie" | "scatter" | "table" | "unknown"
+  string description = 3;
+  float  confidence  = 4;
+}

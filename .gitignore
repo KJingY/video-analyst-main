@@ -1,0 +1,81 @@
+# ── Python ───────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+dist/
+build/
+.venv/
+venv/
+*.egg
+pip-wheel-metadata/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.pyo
+*.pyd
+
+# ── Backend generated stubs (regenerate with scripts/generate_proto) ──────────
+backend/generated/*_pb2.py
+backend/generated/*_pb2_grpc.py
+backend/generated/*_pb2.pyi
+# Keep __init__.py in generated/
+!backend/generated/__init__.py
+
+# ── Node / Frontend ───────────────────────────────────
+node_modules/
+frontend/dist/
+frontend/out/
+frontend/.vite/
+*.tsbuildinfo
+
+# ── Tauri ─────────────────────────────────────────────
+frontend/src-tauri/target/
+frontend/src-tauri/WixTools/
+frontend/src-tauri/gen/
+# Sidecar binary (place the PyInstaller .exe here manually before tauri build)
+frontend/src-tauri/binaries/
+# Icons are tracked (generated placeholder PNGs + ICO committed to repo)
+
+# ── Environment / secrets ─────────────────────────────
+.env
+.env.local
+*.env
+
+# ── SQLite databases ──────────────────────────────────
+*.db
+*.sqlite
+*.sqlite3
+
+# ── Model weights (large files) ───────────────────────
+.model_cache/
+# yolov8n.pt is auto-downloaded by ultralytics on first use
+backend/models/yolov8n.pt
+# yolo11n_doc_layout.pt is a custom model — commit it (tracked by git-lfs if configured)
+# backend/models/yolo11n_doc_layout.pt  <- intentionally tracked
+
+# ── Generated output files (PDF, PPTX) ───────────────
+output/
+generated_files/
+
+# ── OS noise ──────────────────────────────────────────
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ── IDE ───────────────────────────────────────────────
+.vscode/settings.json
+.idea/
+*.swp
+*.swo
+
+# ── C# Launcher build output ──────────────────────────
+launcher/VideoAnalystLauncher/bin/
+launcher/VideoAnalystLauncher/obj/
+# Packaged backend binary placed here before distribution
+launcher/backend/
+
+# ── Logs ──────────────────────────────────────────────
+*.log
+logs/

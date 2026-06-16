@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>VideoAnalystLauncher</RootNamespace>
+    <AssemblyName>VideoAnalystLauncher</AssemblyName>
+    <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
+    <Optimize>true</Optimize>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Grpc.Net.Client"   Version="2.65.0" />
+    <PackageReference Include="Google.Protobuf"   Version="3.28.3" />
+    <PackageReference Include="Grpc.Tools"        Version="2.65.0">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <!--
+    Grpc.Tools compiles these at build time into C# stubs.
+    ProtoRoot tells protoc the include root so that
+    `import "common.proto"` resolves inside the Protos/ folder.
+  -->
+  <ItemGroup>
+    <Protobuf Include="Protos\common.proto"         GrpcServices="Client" ProtoRoot="Protos" />
+    <Protobuf Include="Protos\video_service.proto"  GrpcServices="Client" ProtoRoot="Protos" />
+    <Protobuf Include="Protos\chat_service.proto"   GrpcServices="Client" ProtoRoot="Protos" />
+    <Protobuf Include="Protos\report_service.proto" GrpcServices="Client" ProtoRoot="Protos" />
+  </ItemGroup>
+
+</Project>

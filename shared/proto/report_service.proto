@@ -1,0 +1,154 @@
+syntax = "proto3";
+
+package videoanalyst.report.v1;
+
+option java_package = "com.videoanalyst.report.v1";
+option go_package = "github.com/videoanalyst/proto/report/v1";
+
+import "common.proto";
+import "google/protobuf/timestamp.proto";
+
+// ─────────────────────────────────────────────
+// Service definition
+// ─────────────────────────────────────────────
+
+service ReportService {
+  // Server-streaming; client sees progress then a final complete/error event.
+  rpc GenerateReport(GenerateReportRequest)
+      returns (stream GenerateReportEvent);
+
+  // Retrieve a previously generated report (metadata + optional inline bytes).
+  rpc GetReport(GetReportRequest)       returns (GetReportResponse);
+  rpc ListReports(ListReportsRequest)   returns (ListReportsResponse);
+  rpc DeleteReport(DeleteReportRequest) returns (DeleteReportResponse);
+}
+
+// ─────────────────────────────────────────────
+// Enums
+// ─────────────────────────────────────────────
+
+enum ReportType {
+  REPORT_TYPE_UNSPECIFIED = 0;
+  REPORT_TYPE_PDF         = 1;
+  REPORT_TYPE_PPTX        = 2;
+}
+
+enum ReportStatus {
+  REPORT_STATUS_UNSPECIFIED = 0;
+  REPORT_STATUS_PENDING     = 1;
+  REPORT_STATUS_GENERATING  = 2;
+  REPORT_STATUS_COMPLETED   = 3;
+  REPORT_STATUS_FAILED      = 4;
+}
+
+// ─────────────────────────────────────────────
+// Core model
+// ─────────────────────────────────────────────
+
+message ReportMetadata {
+  string       id              = 1;
+  string       session_id      = 2;
+  string       video_id        = 3;
+  ReportType   report_type     = 4;
+  ReportStatus status          = 5;
+  string       absolute_path   = 6;
+  string       filename        = 7;
+  int64        file_size_bytes = 8;
+  string       title           = 9;
+  google.protobuf.Timestamp created_at = 10;
+}
+
+// ─────────────────────────────────────────────
+// Report content payload
+//
+// This is the structured data the Report Agent assembles from prior analysis
+// before passing it to the MCP report tools.
+// ─────────────────────────────────────────────
+
+message ReportContent {
+  // ── PDF sections ────────────────────────────
+  string         executive_summary     = 1;
+  string         transcript_summary    = 2;
+  repeated string detected_objects     = 3;
+  string         ocr_text              = 4;
+  string         graph_analysis        = 5;
+  string         conclusions           = 6;
+
+  // ── PPTX-specific content ───────────────────
+  repeated string key_discussion_points = 7;
+  string          visual_findings       = 8;
+
+  // ── Shared raw material ─────────────────────
+  string          full_transcript       = 9;
+  repeated Speaker speakers             = 10;
+}
+
+message Speaker {
+  string name       = 1;
+  float  talk_ratio = 2; // 0.0–1.0 share of speaking time
+}
+
+// ─────────────────────────────────────────────
+// Generate RPC
+// ─────────────────────────────────────────────
+
+message GenerateReportRequest {
+  string        session_id  = 1;
+  string        video_id    = 2;
+  ReportType    report_type = 3;
+  string        title       = 4;
+  ReportContent content     = 5;
+}
+
+message GenerateReportEvent {
+  oneof event {
+    ReportProgressEvent progress = 1;
+    ReportCompleteEvent complete = 2;
+    ReportErrorEvent    error    = 3;
+  }
+}
+
+message ReportProgressEvent {
+  string stage    = 1; // e.g. "building_outline", "rendering_slides"
+  float  progress = 2; // 0.0–1.0
+  string message  = 3;
+}
+
+message ReportCompleteEvent {
+  ReportMetadata     report    = 1;
+  // Inline bytes only if file_size_bytes < 5 MB; otherwise open via absolute_path.
+  bytes              file_data = 2;
+}
+
+message ReportErrorEvent {
+  common.v1.Error error = 1;
+}
+
+// ─────────────────────────────────────────────
+// Read / list / delete RPCs
+// ─────────────────────────────────────────────
+
+message GetReportRequest {
+  string report_id       = 1;
+  bool   include_bytes   = 2; // Set true only for small files
+}
+
+message GetReportResponse {
+  ReportMetadata report    = 1;
+  bytes          file_data = 2; // Populated only when include_bytes=true
+}
+
+message ListReportsRequest {
+  string                      session_id  = 1; // Optional filter
+  string                      video_id    = 2; // Optional filter
+  ReportType                  report_type = 3; // Optional filter; UNSPECIFIED = all
+  common.v1.PaginationRequest pagination  = 4;
+}
+
+message ListReportsResponse {
+  repeated ReportMetadata      reports    = 1;
+  common.v1.PaginationResponse pagination = 2;
+}
+
+message DeleteReportRequest  { string report_id = 1; }
+message DeleteReportResponse { bool   success   = 1; }

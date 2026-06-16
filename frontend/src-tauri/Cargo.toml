@@ -1,0 +1,39 @@
+[package]
+name = "video-analyst"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "video_analyst_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build  = { version = "2", features = [] }
+tonic-build  = "0.12"
+protoc-bin-vendored = "3"
+
+[dependencies]
+tauri            = { version = "2", features = ["devtools"] }
+tauri-plugin-shell = "2"
+serde            = { version = "1", features = ["derive"] }
+serde_json       = "1"
+# gRPC / protobuf
+tonic            = { version = "0.12", default-features = false, features = ["channel", "codegen", "prost"] }
+prost            = "0.13"
+prost-types      = "0.13"
+# async runtime + utilities
+tokio            = { version = "1", features = ["full"] }
+tokio-stream     = { version = "0.1", features = ["net"] }
+# timestamp formatting
+chrono           = { version = "0.4", features = ["serde"] }
+
+[package.metadata.bundle]
+identifier = "com.videoanalyst.app"
+icon = ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.ico"]
+
+[profile.release]
+panic        = "abort"
+codegen-units = 1
+lto          = true
+opt-level    = "s"
+strip        = true
